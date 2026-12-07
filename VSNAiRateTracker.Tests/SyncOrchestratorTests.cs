@@ -207,6 +207,93 @@ public class SyncOrchestratorTests
     }
 
     [Fact]
+    public async Task SyncOnceAsync_WhenApiReturnsFiveHourData_PropagatesItToUsageState()
+    {
+        // Arrange
+        var schedule    = WorkSchedule.CreateDefault();
+        var cycleStart  = DateTimeOffset.UtcNow.AddDays(-1);
+        var cycleEnd    = DateTimeOffset.UtcNow.AddDays(6);
+        var fiveHourReset = DateTimeOffset.UtcNow.AddHours(2);
+
+        _storageMock.Setup(s => s.LoadConfigAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AppConfig { ApiKey = "sk-ant-valid", Schedule = schedule });
+
+        var apiResult = AnthropicUsageResult.Success(
+            percentConsumed:     35.0,
+            cycleStart:          cycleStart,
+            cycleEnd:            cycleEnd,
+            fiveHourUtilization: 65.0,
+            fiveHourResetsAt:    fiveHourReset);
+
+        _apiMock.Setup(a => a.GetUsageAsync("sk-ant-valid", null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(apiResult);
+
+        var baseState = new UsageState
+        {
+            PercentConsumed = 35.0,
+            DeltaHours      = 1.0,
+            Status          = RateStatus.Optimal
+        };
+
+        _calculatorMock.Setup(c => c.Calculate(
+                schedule, 35.0, cycleStart, cycleEnd,
+                It.IsAny<DateTimeOffset>(), It.IsAny<RateThresholdConfig>()))
+            .Returns(baseState);
+
+        UsageState? capturedState = null;
+        _trayMock.Setup(t => t.UpdateState(It.IsAny<UsageState>()))
+            .Callback<UsageState>(s => capturedState = s);
+
+        var sut = CreateSut();
+
+        // Act
+        await sut.SyncOnceAsync();
+
+        // Assert
+        capturedState.Should().NotBeNull();
+        capturedState!.FiveHourUtilization.Should().Be(65.0);
+        capturedState.FiveHourResetsAt.Should().Be(fiveHourReset);
+    }
+
+    [Fact]
+    public async Task SyncOnceAsync_WhenApiDoesNotReturnFiveHourData_UsageStateHasNullFiveHourFields()
+    {
+        // Arrange
+        var schedule   = WorkSchedule.CreateDefault();
+        var cycleStart = DateTimeOffset.UtcNow.AddDays(-1);
+        var cycleEnd   = DateTimeOffset.UtcNow.AddDays(6);
+
+        _storageMock.Setup(s => s.LoadConfigAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AppConfig { ApiKey = "sk-ant-valid", Schedule = schedule });
+
+        // No five-hour data (all defaults to null).
+        var apiResult = AnthropicUsageResult.Success(20.0, cycleStart, cycleEnd);
+
+        _apiMock.Setup(a => a.GetUsageAsync("sk-ant-valid", null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(apiResult);
+
+        var baseState = new UsageState { PercentConsumed = 20.0, DeltaHours = 0.1, Status = RateStatus.Optimal };
+        _calculatorMock.Setup(c => c.Calculate(
+                schedule, 20.0, cycleStart, cycleEnd,
+                It.IsAny<DateTimeOffset>(), It.IsAny<RateThresholdConfig>()))
+            .Returns(baseState);
+
+        UsageState? capturedState = null;
+        _trayMock.Setup(t => t.UpdateState(It.IsAny<UsageState>()))
+            .Callback<UsageState>(s => capturedState = s);
+
+        var sut = CreateSut();
+
+        // Act
+        await sut.SyncOnceAsync();
+
+        // Assert
+        capturedState.Should().NotBeNull();
+        capturedState!.FiveHourUtilization.Should().BeNull();
+        capturedState.FiveHourResetsAt.Should().BeNull();
+    }
+
+    [Fact]
     public void OpenSettings_InvokesCallback()
     {
         // Arrange

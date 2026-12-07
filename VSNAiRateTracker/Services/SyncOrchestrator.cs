@@ -185,6 +185,9 @@ public class SyncOrchestrator : ISyncOrchestrator
                 DateTimeOffset.UtcNow,
                 config.Thresholds);
 
+            usageState.FiveHourUtilization = result.FiveHourUtilization;
+            usageState.FiveHourResetsAt    = result.FiveHourResetsAt;
+
             sw.Stop();
             _telemetryService?.RecordUsageSync(result, usageState, sw.ElapsedMilliseconds);
             await PublishClaudeCodeStatsAsync(cancellationToken);

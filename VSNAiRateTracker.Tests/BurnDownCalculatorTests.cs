@@ -6,6 +6,7 @@ using Xunit;
 
 namespace VSNAiRateTracker.Tests;
 
+[Collection("LocalizationSensitive")]
 public class BurnDownCalculatorTests
 {
     private readonly IBurnDownCalculator _sut;

@@ -87,12 +87,31 @@ public class UsageState
         }
     }
 
+    public double? FiveHourUtilization { get; set; }
+    public DateTimeOffset? FiveHourResetsAt { get; set; }
+
     public string TooltipText
     {
         get
         {
             var loc = Services.LocalizationService.Instance;
-            return loc.GetString("Tooltip.Format", PercentConsumed, FormattedDelta, StatusDescription);
+            var main = loc.GetString("Tooltip.Format", PercentConsumed, FormattedDelta, StatusDescription);
+
+            if (!FiveHourUtilization.HasValue)
+                return main;
+
+            string fiveLine;
+            if (FiveHourResetsAt.HasValue)
+            {
+                var resetLocal = TimeZoneInfo.ConvertTime(FiveHourResetsAt.Value, TimeZoneInfo.Local);
+                fiveLine = loc.GetString("Tooltip.FiveHourLine", FiveHourUtilization.Value, resetLocal);
+            }
+            else
+            {
+                fiveLine = loc.GetString("Tooltip.FiveHourLineNoReset", FiveHourUtilization.Value);
+            }
+
+            return main + "\n" + fiveLine;
         }
     }
 }
