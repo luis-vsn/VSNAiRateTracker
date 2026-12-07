@@ -7,14 +7,19 @@ using Xunit;
 namespace VSNAiRateTracker.Tests;
 
 [Collection("LocalizationSensitive")]
-public class BurnDownCalculatorTests
+public class BurnDownCalculatorTests : IDisposable
 {
     private readonly IBurnDownCalculator _sut;
+    private readonly string _originalLanguage = LocalizationService.Instance.CurrentLanguage;
 
     public BurnDownCalculatorTests()
     {
         _sut = new BurnDownCalculator();
+        // These tests assert Spanish strings in TooltipText; fix the language explicitly.
+        LocalizationService.Instance.CurrentLanguage = "es";
     }
+
+    public void Dispose() => LocalizationService.Instance.CurrentLanguage = _originalLanguage;
 
     private WorkSchedule CreateStandardSchedule(int startHour = 9, int endHour = 17)
     {
